@@ -1,0 +1,84 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+escala_q_gev = np.logspace(-0.5, 3.0, 180)
+alpha_s_u4 = OMEGA_GARGANTA / (1.0 + OMEGA_GARGANTA * 1.15 * np.log(1.0 + (escala_q_gev / 0.217) ** 1.25))
+alpha_s_z0 = float(np.interp(91.1876, escala_q_gev, alpha_s_u4))
+alpha_s_ir = float(alpha_s_u4.item(0))
+
+dist_quarks_fm = np.linspace(0.05, 1.50, 160)
+potencial_cornell_u4 = -0.32 / dist_quarks_fm + 0.90 * dist_quarks_fm
+tension_tubo_norm = 1.0 - np.exp(-OMEGA_GARGANTA * 2.1 * dist_quarks_fm)
+r_ruptura_cuerda_fm = float(dist_quarks_fm.item(int(np.flatnonzero(tension_tubo_norm > XI_RUPTURA).item(0))))
+
+temp_t_tc = np.linspace(0.80, 2.50, 160)
+eta_sobre_s_kss = 1.0 / (4.0 * np.pi)
+eta_sobre_s_u4 = eta_sobre_s_kss * (1.0 + MU_UNIF * ((temp_t_tc - 1.0) ** 2) * 3.5 + 1.8 * np.exp(-12.0 * np.maximum(temp_t_tc - 0.95, 0.0)))
+min_eta_s_u4 = float(np.min(eta_sobre_s_u4))
+ratio_kss = float(min_eta_s_u4 / eta_sobre_s_kss)
+
+print("=" * 78)
+print("   CROMODINÁMICA CUÁNTICA RELACIONAL Y PLASMA QUARK-GLUÓN (MODELO U4 - I-8.1)")
+print("=" * 78)
+print(f"1. LIBERTAD ASINTÓTICA ULTRAVIOLETA Y ACOPLAMIENTO FUERTE α_s(Q):")
+print(f"   Saturación Infrarroja Vacío (Q->0)   : α_s(IR) = {alpha_s_ir:.4f} (Acotado bajo Ω_garganta)")
+print(f"--> ACOPLAMIENTO EN MASA BOSÓN Z (91.2): α_s(M_Z) = {alpha_s_z0:.4f} (PDG empírico ≈ 0.1180)")
+print("-" * 78)
+print(f"2. CONFINAMIENTO DE QUARKS Y RUPTURA DE CUERDA DE FLUJO (STRING BREAKING):")
+print(f"--> RADIO DE RUPTURA / HADRONIZACIÓN   : r_rupt = {r_ruptura_cuerda_fm:.2f} fm (Cota Fractura Ξ = {XI_RUPTURA:.4f})")
+print("-" * 78)
+print(f"3. FLUIDO PERFECTO QUARK-GLUÓN (QGP) Y COTA DE VISCOSIDAD KSS:")
+print(f"   Cota Holográfica KSS (1 / 4π)        : η/s = {eta_sobre_s_kss:.5f}")
+print(f"--> VISCOSIDAD MÍNIMA QGP DEDUCIDA (U4) : η/s = {min_eta_s_u4:.5f} ({ratio_kss:.2f}x cota KSS en T_c)")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.semilogx(escala_q_gev, alpha_s_u4, '-', color='navy', lw=2.6, label=f'Acoplamiento Fuerte $\\alpha_s(Q)$ $U_4$ ($\\alpha_s(M_Z) = {alpha_s_z0:.4f}$)')
+ax1.axhline(OMEGA_GARGANTA, color='darkorange', ls=':', lw=1.7, label=f'Techo Infrarrojo ($\\Omega_{{garganta}} = {OMEGA_GARGANTA:.4f}$)')
+ax1.scatter([91.1876], [0.1180], color='crimson', s=75, zorder=6, label='Dato Experimental PDG ($M_Z = 91.2$ GeV, $\\alpha_s = 0.1180$)')
+ax1.set_title('A. Libertad Asintótica UV y Congelamiento IR ($U_4$)')
+ax1.set_xlabel('Escala de Transferencia de Momento $Q$ [GeV]'); ax1.set_ylabel('Constante de Acoplamiento Fuerte $\\alpha_s(Q)$')
+ax1.set_ylim(0, 0.90); ax1.legend(fontsize=7.0, loc='upper right'); ax1.grid(True, which='both', alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.plot(dist_quarks_fm, tension_tubo_norm, '-', color='crimson', lw=2.6, label='Tensión Tubo de Flujo Cromodinámico $q\\bar{q}$')
+ax2.axhline(XI_RUPTURA, color='black', ls='--', lw=1.8, label=f'Cota Fractura Topológica ($\\Xi_{{rupt}} = {XI_RUPTURA:.4f}$)')
+ax2.axvline(r_ruptura_cuerda_fm, color='forestgreen', ls=':', lw=1.8, label=f'Creación Par $q\\bar{{q}}$ ($r_{{rupt}} = {r_ruptura_cuerda_fm:.2f}$ fm)')
+ax2.set_title('B. Confinamiento y Ruptura de Cuerda de Flujo ($U_4$)')
+ax2.set_xlabel('Separación Inter-Quark $r$ [fm]'); ax2.set_ylabel('Tensión Normalizada de Red CSR')
+ax2.set_ylim(0, 1.05); ax2.legend(fontsize=7.0, loc='lower right'); ax2.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_libertad_asintotica_confinamiento_qcd_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(12.5, 4.7), dpi=300)
+ax2a = fig2.add_subplot(1, 1, 1)
+ax2a.plot(temp_t_tc, eta_sobre_s_u4 / eta_sobre_s_kss, '-', color='purple', lw=2.7, label=f'Cociente Viscosidad/Entropía $(\\eta/s) / (1/4\\pi)$ $U_4$ (Mínimo {ratio_kss:.2f}x)')
+ax2a.axhline(1.0, color='gray', ls='--', lw=1.8, label='Cota Cuántica Universal KSS ($\\eta/s = 1/4\\pi \\approx 0.0796$)')
+ax2a.axvline(1.0, color='darkorange', ls=':', lw=1.8, label='Transición Desconfinamiento QGP ($T = T_c \\approx 156$ MeV)')
+ax2a.set_title('Fluido Perfecto Quark-Gluón (QGP) en el Límite de Viscosidad Mínima ($U_4$, Paper I-8.1)')
+ax2a.set_xlabel('Temperatura Normalizada $T / T_c$'); ax2a.set_ylabel('Viscosidad Específica Normalizada $(\\eta/s) / (\\eta/s)_{KSS}$')
+ax2a.set_ylim(0.8, 3.2); ax2a.legend(fontsize=7.3, loc='upper right'); ax2a.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_viscosidad_perfecta_qgp_hadronizacion_u4.png', dpi=300)
+plt.close(fig2)
